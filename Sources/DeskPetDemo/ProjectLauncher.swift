@@ -43,8 +43,8 @@ enum ProjectLauncher {
     static func run(_ arguments: [String]) async throws {
         let options = Array(arguments.drop(while: { $0 != "--project" }).dropFirst())
         if options.contains("--help") {
-            print("./run.command [--low-memory] [--keyboard] [--direct-llm] [--no-tts] [--metrics-dir DIR] [--no-router-context] [--short-output] [--config FILE] [--no-build] [--check] [--headless] [--read-only]")
-            print("기존 모의 화면, Harness 서버, 파이프라인을 함께 실행합니다. --low-memory는 경량 STT/TTS(2안) 구성을 사용합니다. --keyboard는 마이크 대신 터미널 입력을 사용합니다. Ctrl-C로 모두 종료합니다.")
+            print("./run.command [--keyboard] [--direct-llm] [--no-tts] [--metrics-dir DIR] [--no-router-context] [--short-output] [--config FILE] [--no-build] [--check] [--headless] [--read-only]")
+            print("기존 모의 화면, Harness 서버, 파이프라인을 함께 실행합니다. --keyboard는 마이크 대신 터미널 입력을 사용합니다. Ctrl-C로 모두 종료합니다.")
             return
         }
         var customConfig: String?
@@ -56,7 +56,7 @@ enum ProjectLauncher {
                 if options[i] == "--config" { customConfig = options[i+1] }
                 else { metricsDirectory = options[i+1] }
                 i += 2
-            } else if ["--low-memory", "--keyboard", "--direct-llm", "--no-tts", "--no-router-context", "--short-output", "--no-build", "--check", "--headless", "--read-only"].contains(options[i]) { i += 1 }
+            } else if ["--keyboard", "--direct-llm", "--no-tts", "--no-router-context", "--short-output", "--no-build", "--check", "--headless", "--read-only"].contains(options[i]) { i += 1 }
             else { throw fault("UNKNOWN_OPTION", options[i]) }
         }
         let files = FileManager.default
@@ -69,7 +69,7 @@ enum ProjectLauncher {
         let modelRoot = configURL.deletingLastPathComponent()
         func resolve(_ path: String) -> String { path.hasPrefix("/") ? path : modelRoot.appendingPathComponent(path).standardizedFileURL.path }
         var environment = try NativeDemo.environment(config.harnessEnvFile.map(resolve))
-        let harness = URL(fileURLWithPath: environment["DESKPET_HARNESS_DIR"] ?? root.deletingLastPathComponent().appendingPathComponent("LLM_test").path)
+        let harness = URL(fileURLWithPath: environment["DESKPET_HARNESS_DIR"] ?? root.deletingLastPathComponent().appendingPathComponent("deskpet-harness").path)
         let hardware = URL(fileURLWithPath: environment["DESKPET_HARDWARE_DIR"] ?? root.deletingLastPathComponent().appendingPathComponent("deskpet-hardware").path)
         for (name, path) in [("Harness", harness.appendingPathComponent("scripts/server.ts").path), ("하드웨어", hardware.appendingPathComponent("CMakeLists.txt").path)] {
             guard files.fileExists(atPath: path) else { throw fault("REPOSITORY_MISSING", "\(name) 저장소를 찾지 못했습니다: \(path)") }

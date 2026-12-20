@@ -1,6 +1,6 @@
 {
   "library": "../.build/native/libdeskpet_inference.so",
-  "harnessEnvFile": "../../LLM_test/.env",
+  "harnessEnvFile": "../../deskpet-harness/.env",
   "hardwareSocket": "auto",
   "routeConfidenceThreshold": 0.3,
   "sttConfidenceThreshold": 0.3,
@@ -8,24 +8,17 @@
   "models": {
     "router": { "backend": "llama.cpp", "role": "router", "device": "cuda", "paths": { "model": "router/backbone-merged-q4_0.gguf", "heads": "router/heads-f16.gguf", "config": "router/router_config.json", "chat_template": "router/tokenizer/chat_template.jinja" }, "contextTokens": 2560, "maxTokens": 128, "threads": 2 },
     "output": { "backend": "llama.cpp", "role": "output", "device": "cuda", "paths": { "model": "output/qwen-2b-q4_0.gguf" }, "contextTokens": 2048, "maxTokens": 128, "threads": 2 },
-    "stt": { "backend": "sherpa-onnx", "role": "stt", "device": "cuda", "paths": {
-      "encoder": "stt/sherpa-onnx-zipformer-korean-2024-06-24/encoder-epoch-99-avg-1.int8.onnx",
-      "decoder": "stt/sherpa-onnx-zipformer-korean-2024-06-24/decoder-epoch-99-avg-1.onnx",
-      "joiner": "stt/sherpa-onnx-zipformer-korean-2024-06-24/joiner-epoch-99-avg-1.int8.onnx",
-      "tokens": "stt/sherpa-onnx-zipformer-korean-2024-06-24/tokens.txt"
+    "stt": { "backend": "sherpa-onnx", "role": "stt", "device": "cuda", "streaming": true, "paths": {
+      "encoder": "stt/icefall-asr-ko-streaming-zipformer-174m/encoder-epoch-99-avg-1-chunk-64-left-128.int8.onnx",
+      "decoder": "stt/icefall-asr-ko-streaming-zipformer-174m/decoder-epoch-99-avg-1-chunk-64-left-128.int8.onnx",
+      "joiner": "stt/icefall-asr-ko-streaming-zipformer-174m/joiner-epoch-99-avg-1-chunk-64-left-128.int8.onnx",
+      "tokens": "stt/icefall-asr-ko-streaming-zipformer-174m/tokens.txt"
     }, "contextTokens": 0, "maxTokens": 0, "threads": 4 },
     "vad": { "backend": "sherpa-onnx", "role": "vad", "device": "cuda", "paths": { "model": "vad/silero_vad.onnx" }, "contextTokens": 0, "maxTokens": 0, "threads": 1 },
     "emotion": { "backend": "onnxruntime", "role": "emotion", "device": "cuda", "paths": { "model": "emotion/model.onnx", "tokenizer": "emotion/tokenizer.json" }, "contextTokens": 0, "maxTokens": 0, "threads": 2 },
     "tts": { "backend": "onnxruntime", "role": "tts", "device": "cuda", "paths": {
-      "text_embed": "tts/qwen3-tts-12hz-0.6b-customvoice/cuda_int4/text_embed.onnx",
-      "codec_embed": "tts/qwen3-tts-12hz-0.6b-customvoice/cuda_int4/codec_embed.onnx",
-      "residual_embed": "tts/qwen3-tts-12hz-0.6b-customvoice/cuda_int4/residual_embed.onnx",
-      "talker": "tts/qwen3-tts-12hz-0.6b-customvoice/cuda_int4/talker_cache.onnx",
-      "code_predictor": "tts/qwen3-tts-12hz-0.6b-customvoice/cuda_int4/code_predictor.onnx",
-      "tok_decoder": "tts/qwen3-tts-12hz-0.6b-customvoice/tok_decoder.onnx",
-      "config": "tts/qwen3-tts-12hz-0.6b-customvoice/config.json",
-      "vocab": "tts/qwen3-tts-12hz-0.6b-customvoice/vocab.json",
-      "merges": "tts/qwen3-tts-12hz-0.6b-customvoice/merges.txt"
-    }, "contextTokens": 0, "maxTokens": 2048, "threads": 2 }
+      "model": "tts/melotts-kr-onnx/melotts_kr_fp16.onnx",
+      "symbols": "tts/melotts-kr-onnx/symbols.json"
+    }, "contextTokens": 0, "maxTokens": 0, "threads": 2 }
   }
 }

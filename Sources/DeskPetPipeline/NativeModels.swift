@@ -468,7 +468,7 @@ public enum NativeRouterContract {
 public actor NativeStreamingSTT: StreamingSpeechRecognizer {
     private let model: NativeInferenceModel
     private let executor: GPUExecutor?
-    private struct Session { var pendingPcm = Data(); var totalBytes = 0; var lastPartialBytes = 0; var first: Date }
+    private struct Session { var pendingPcm = Data(); var totalBytes = 0; var first: Date }
     private var sessions: [UUID: Session] = [:]
     public init(model: NativeInferenceModel, executor: GPUExecutor? = nil) {
         self.model = model
@@ -505,25 +505,19 @@ public actor NativeStreamingSTT: StreamingSpeechRecognizer {
         s.pendingPcm.append(frame.frame.chunk.data)
         s.totalBytes += frame.frame.chunk.data.count
         let final = frame.activity == .end
-        let streaming = model.configuration.streaming ?? false
-        let recognizeNow: Bool
-        if streaming {
-            recognizeNow = final || s.pendingPcm.count >= 6_400
-        } else {
-            recognizeNow = final || (s.pendingPcm.count - s.lastPartialBytes >= 32_000)
-            if recognizeNow { s.lastPartialBytes = s.pendingPcm.count }
-        }
+        // Streaming Zipformer: send every 200 ms of new audio, and the rest at the end of speech.
+        let recognizeNow = final || s.pendingPcm.count >= 6_400
         guard recognizeNow else {
             sessions[frame.sessionId] = s
             return nil
         }
         let chunk = s.pendingPcm
-        if streaming { s.pendingPcm.removeAll(keepingCapacity: !final) }
+        s.pendingPcm.removeAll(keepingCapacity: !final)
         sessions[frame.sessionId] = s
         let result = try await recognize(
             chunk,
-            sessionId: streaming ? frame.sessionId : nil,
-            action: streaming ? (final ? "end" : "chunk") : nil,
+            sessionId: frame.sessionId,
+            action: final ? "end" : "chunk",
             start: s.first,
             end: frame.frame.timestamp,
             final: final
@@ -534,11 +528,9 @@ public actor NativeStreamingSTT: StreamingSpeechRecognizer {
     }
     public func cancel(sessionId: UUID) async {
         guard sessions.removeValue(forKey: sessionId) != nil else { return }
-        if model.configuration.streaming ?? false {
-            struct CancelInput: Encodable, Sendable { var sessionId: String; var action = "cancel" }
-            struct Reply: Decodable, Sendable { var text: String }
-            _ = try? await model.run(CancelInput(sessionId: sessionId.uuidString), as: Reply.self, measurement: "cancel")
-        }
+        struct CancelInput: Encodable, Sendable { var sessionId: String; var action = "cancel" }
+        struct Reply: Decodable, Sendable { var text: String }
+        _ = try? await model.run(CancelInput(sessionId: sessionId.uuidString), as: Reply.self, measurement: "cancel")
     }
 }
 

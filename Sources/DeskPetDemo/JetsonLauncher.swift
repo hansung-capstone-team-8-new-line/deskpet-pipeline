@@ -83,7 +83,7 @@ enum JetsonLauncher {
         }
 
         var environment = try NativeDemo.environment(config.harnessEnvFile.map(resolve))
-        let harness = URL(fileURLWithPath: environment["DESKPET_HARNESS_DIR"] ?? root.deletingLastPathComponent().appendingPathComponent("LLM_test").path)
+        let harness = URL(fileURLWithPath: environment["DESKPET_HARNESS_DIR"] ?? root.deletingLastPathComponent().appendingPathComponent("deskpet-harness").path)
         let hardware = URL(fileURLWithPath: environment["DESKPET_HARDWARE_DIR"] ?? root.deletingLastPathComponent().appendingPathComponent("deskpet-hardware").path)
         for (name, path) in [("Harness", harness.appendingPathComponent("scripts/server.ts").path), ("하드웨어", hardware.appendingPathComponent("CMakeLists.txt").path)] {
             guard files.fileExists(atPath: path) else { throw fault("REPOSITORY_MISSING", "\(name) 저장소를 찾지 못했습니다: \(path)") }

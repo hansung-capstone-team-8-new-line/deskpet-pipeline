@@ -14,7 +14,6 @@ fetch() {
   [ "$actual" = "$revision" ] || { echo "Dependency revision mismatch: $name" >&2; exit 1; }
 }
 fetch llama https://github.com/ggml-org/llama.cpp.git caa8191df159f764fb0160e3d2fc6be008948aee
-fetch whisper https://github.com/ggml-org/whisper.cpp.git 231638a0717b7822784297e5980965ffcec05810
 case "$(uname -s)" in
   Darwin) backend='-DGGML_METAL=ON -DGGML_CUDA=OFF' ;;
   Linux) backend='-DGGML_METAL=OFF -DGGML_CUDA=ON' ;;

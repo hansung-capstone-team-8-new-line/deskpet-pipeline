@@ -18,20 +18,20 @@ RouterModel / OutputModel
 
 설정의 `backend`와 `device`를 명시적으로 검사한다. 라우터·출력은 `metal`/`cuda`만 허용한다. token embedding까지 GPU buffer로 지정하며, llama graph가 CPU 수치 연산에 배치되면 제출 전 `GPU_OPERATION_UNSUPPORTED`로 실패한다. head graph도 모든 연산의 GPU 지원을 검사한다. 초기화·추론 실패 시 다른 backend나 CPU로 전환하지 않는다.
 
-TensorRT 전환 시 같은 `deskpet_backend_v1` ABI를 구현한 plugin을 만들고 해당 모델의 `library`와 `backend`를 교체한다. 예를 들어 라우터와 출력의 `library`만 TensorRT plugin으로 지정하고 CPU 음성 모델은 기존 library를 사용할 수 있다. Swift 역할 모듈은 그대로 둔다. TensorRT 엔진·환경별 빌드는 이번 구현에 포함하지 않는다. 원본 safetensors, LoRA, head checkpoint, tokenizer, 설정과 LoRA 반영 기준 safetensors를 보존한다. TensorRT 내부에서 backbone/head를 합치거나 나누는 방식은 강제하지 않는다.
+다른 추론 엔진을 쓰려면 같은 `deskpet_backend_v1` ABI를 구현한 plugin을 만들고 해당 모델의 `library`와 `backend`를 교체한다. Swift 역할 모듈은 그대로 둔다. Jetson에서 TensorRT 엔진 경로를 시험했으나 엔진 빌드 시 메모리 초과로 제외했고, 최종 배포는 `llama.cpp` CUDA다. 원본 safetensors, LoRA, head checkpoint, tokenizer, 설정과 LoRA 반영 기준 safetensors를 보존한다.
 
 ## 모델 계약
 
-| 역할 | 구현 | 배치 |
-| --- | --- | --- |
-| VAD | Silero VAD ONNX / sherpa-onnx | CPU |
-| STT | 다국어 Whisper small Q8_0 / whisper.cpp | CPU |
-| 라우터 | Qwen3.5 0.8B + 학습 head | GPU, backbone Q4_0·head FP16 |
-| 출력 | Qwen3.5 2B Q4_0 | GPU |
-| 감정 | KoELECTRA-Small NSMC / ONNX Runtime C++ | CPU |
-| TTS | Supertonic 3 INT8 / sherpa-onnx C API | CPU, 한국어 |
+| 역할 | 구현 | Jetson `device` | Mac `device` |
+| --- | --- | --- | --- |
+| VAD | Silero VAD ONNX / sherpa-onnx | `cuda` | `metal` |
+| STT | 한국어 스트리밍 Zipformer 174M INT8 / sherpa-onnx | `cuda` | `metal` |
+| 라우터 | Qwen3.5 0.8B + 학습 head / `llama.cpp`, backbone Q4_0·head FP16 | `cuda` | `metal` |
+| 출력 | Qwen3.5 2B Q4_0 / `llama.cpp` | `cuda` | `metal` |
+| 감정 | KoELECTRA-Small NSMC / ONNX Runtime C++ | `cuda` | `metal` |
+| TTS | MeloTTS Korean / ONNX Runtime C++ (Jetson FP16, Mac INT8) | `cuda` | `cpu` |
 
-라우터는 학습 tokenizer의 chat template와 role 메시지를 사용한다. 마지막 hidden state의 분류, token+pooled hidden의 Span, Task·Note 생성 head, Intention 마스킹 뒤 Confidence head를 실행한다. `modelIntention`은 학습 분류를, `operation`은 학습 Operation을 그대로 보존한다. `intention`은 Eureka 24개 라벨 모두 `eureka.<Operation>`으로 일대일 연결한다. 예를 들어 `eureka + query_actors`는 `eureka.query_actors`이며 실행 코드 유무를 이유로 `llm`으로 바꾸지 않는다. Task는 업무 이름/요약이고 Name은 단계 원문이다. Operation·Checkpoint·Span 원문과 Unicode scalar 좌표·생성 종료 여부를 보존한다. Span은 원문과 다시 대조한다. 생성이 한도에서 잘리면 실행하지 않는다.
+라우터는 학습 tokenizer의 chat template와 role 메시지를 사용한다. 마지막 hidden state의 분류, token+pooled hidden의 Span, Task·Note 생성 head를 필요할 때만 조건부로 실행하고, 활성화된 head의 점수로 Confidence head를 실행한다. `modelIntention`은 학습 분류를, `operation`은 학습 Operation을 그대로 보존한다. `intention`은 Eureka 24개 라벨 모두 `eureka.<Operation>`으로 일대일 연결한다. 예를 들어 `eureka + query_actors`는 `eureka.query_actors`이며 실행 코드 유무를 이유로 `llm`으로 바꾸지 않는다. Task는 업무 이름/요약이고 Name은 단계 원문이다. Operation·Checkpoint·Span 원문과 Unicode scalar 좌표·생성 종료 여부를 보존한다. Span은 원문과 다시 대조한다. 생성이 한도에서 잘리면 실행하지 않는다.
 
 최신 필드·24개 라벨·구형 wire 별칭의 경계는 [라우터 모델 출력 계약](router-model-contract.md)을 따른다. Swift 공통 바인딩도 실제 `modelIntention`·`operation`을 기준으로 실행 의도를 구성하므로 구형 Backend plugin의 불완전한 매핑이 결과를 `llm`으로 바꿔도 복원한다. 콘솔에는 원본 Intention·Operation·각 점수와 최종 경로를 별도로 표시한다. 모델 원본이 `llm`·`unclear`인 경우에는 그 결과를 유지한다.
 
@@ -39,7 +39,7 @@ TensorRT 전환 시 같은 `deskpet_backend_v1` ABI를 구현한 plugin을 만�
 
 DueAt 원문은 Span에 항상 남긴다. ISO 날짜와 `오늘/내일/모레`만 코드에서 정규화하고, 해석이 모호한 표현은 추가 확인을 받는다. 감정은 확정된 사용자 발화에 적용하며, 긍정/부정 확률이 0.8 이상인 경우에만 표정을 바꾸고 나머지는 중립으로 둔다. 업무 상태의 표정이 우선한다.
 
-STT 입력은 16 kHz mono PCM16, 최대 30초이며 1초마다 partial과 VAD end에서 final을 만든다. 실제 Whisper token probability로 점수를 계산하며 final만 라우팅한다. 부분 입력은 업무 쓰기 승인을 만들지 않는다. Supertonic은 한 번의 native 생성으로 PCM을 만든 뒤 bounded chunk로 `AudioSource`에 전달한다. 현재 TTS는 문장 전체가 준비된 뒤 첫 chunk를 제공한다.
+STT 입력은 16 kHz mono PCM16, 최대 30초다. 발화 세션마다 스트리밍 Zipformer에 200 ms 단위로 프레임을 넣고, VAD end에서 0.8초 무음 테일로 마지막 토큰을 내보낸 뒤 final을 만든다. final만 라우팅하며 부분 입력은 업무 쓰기 승인을 만들지 않는다. MeloTTS는 한 번의 native 생성으로 PCM을 만든 뒤 bounded chunk로 `AudioSource`에 전달한다.
 
 Silero가 음성을 확정하기 전의 첫 자음·PR 번호를 보존하도록 Mac 입력에는 최대 200 ms의 pre-roll을 둔다. 크기와 프레임 수를 제한하고 epoch가 바뀌면 폐기한다.
 
@@ -104,11 +104,11 @@ Swift 실행 파일, 네이티브 backend와 하드웨어 모의 화면을 증�
 
 라우터를 생략하려면 `--direct-llm`을 추가한다. 라우터 모델을 로드하지 않고 모든 최종 입력을 기존 Harness의 Gemini로 전달하며 전달용 신뢰도는 1이다. 모델별 소요 시간과 프로세스 메모리는 `.build/performance/`에 기록한다. [모델 성능 기록](model-performance.md)에 파일 형식과 측정 범위를 설명한다.
 
-기본 저장소 위치는 pipeline의 형제 폴더 `LLM_test`, `deskpet-hardware`다. 위치가 다르면 `DESKPET_HARNESS_DIR`, `DESKPET_HARDWARE_DIR` 환경 변수로 지정한다. 필요한 개발 도구는 Swift·CMake·Node.js·pnpm·Homebrew이며, 모델 최초 준비는 위 절차를 따른다. 화면 실행에 필요한 SDL2·SDL2_ttf는 진입점이 준비한다.
+기본 저장소 위치는 pipeline의 형제 폴더 `deskpet-harness`, `deskpet-hardware`다. 위치가 다르면 `DESKPET_HARNESS_DIR`, `DESKPET_HARDWARE_DIR` 환경 변수로 지정한다. 필요한 개발 도구는 Swift·CMake·Node.js·pnpm·Homebrew이며, 모델 최초 준비는 위 절차를 따른다. 화면 실행에 필요한 SDL2·SDL2_ttf는 진입점이 준비한다.
 
 각 구성 요소를 별도로 실행하는 절차는 아래와 같다.
 
-기존 `LLM_test/.env`에 `HARNESS_WS_TOKEN`, `GITHUB_TOKEN`, `GITHUB_TEST_REPO`, `GITHUB_TEST_PR`, `DEMO_EUREKA_ITEM_ID`, `DEMO_EUREKA_STAGE_ID`, 기존 Gemini 설정을 둔다. 인증값을 저장소에 커밋하지 않는다.
+`deskpet-harness/.env`에 `HARNESS_WS_TOKEN`, `GITHUB_TOKEN`, `GITHUB_TEST_REPO`, `GITHUB_TEST_PR`, `DEMO_EUREKA_ITEM_ID`, `DEMO_EUREKA_STAGE_ID`, 기존 Gemini 설정을 둔다. 인증값을 저장소에 커밋하지 않는다.
 
 기존 하드웨어 저장소에서 모의 화면을 실행한다.
 
@@ -118,7 +118,7 @@ cmake --build build -j 2
 ./build/deskpet-hardware --config config/mock.json
 ```
 
-기존 LLM_test 폴더에서 서버를 실행한다. 쓰기 허용 옵션은 capability만 열며 실제 변경은 각각의 확인 질문과 음성 답변을 요구한다.
+`deskpet-harness` 폴더에서 서버를 실행한다. 쓰기 허용 옵션은 capability만 열며 실제 변경은 각각의 확인 질문과 음성 답변을 요구한다.
 
 ```sh
 pnpm harness --allow-github-writes --allow-eureka-writes
@@ -148,7 +148,7 @@ pipeline 폴더에서 실행한다. `hardwareSocket: "auto"`는 현재 SDK의 �
 
 ```sh
 swift test
-# LLM_test에서 pnpm web:fixture를 켠 뒤 실행
+# deskpet-harness에서 pnpm web:fixture를 켠 뒤 실행
 DESKPET_SERVER_TESTS=1 swift test
 ```
 
