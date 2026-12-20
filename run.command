@@ -48,6 +48,7 @@ ensure_models() {
   tts_dir="Models/tts/melotts-kr-onnx"
   base_url="https://huggingface.co/gnyong/melotts-kr-onnx/resolve/main"
   fetch_file "$base_url/symbols.json" "$tts_dir/symbols.json"
+  fetch_file "$base_url/melotts_kr_config.json" "$tts_dir/melotts_kr_config.json"
   fetch_file "$base_url/melotts_kr_int8.onnx" "$tts_dir/melotts_kr_int8.onnx"
 }
 

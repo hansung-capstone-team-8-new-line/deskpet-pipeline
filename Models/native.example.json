@@ -19,7 +19,8 @@
     "emotion": { "backend": "onnxruntime", "role": "emotion", "device": "cpu", "paths": { "model": "emotion/model.onnx", "tokenizer": "emotion/tokenizer.json" }, "contextTokens": 0, "maxTokens": 0, "threads": 2 },
     "tts": { "backend": "onnxruntime", "role": "tts", "device": "cpu", "paths": {
       "model": "tts/melotts-kr-onnx/melotts_kr_int8.onnx",
-      "symbols": "tts/melotts-kr-onnx/symbols.json"
+      "symbols": "tts/melotts-kr-onnx/symbols.json",
+      "config": "tts/melotts-kr-onnx/melotts_kr_config.json"
     }, "contextTokens": 0, "maxTokens": 0, "threads": 4 }
   }
 }

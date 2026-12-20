@@ -613,7 +613,7 @@ class MeloTTSOnnxModel final : public Model {
         int64_t sep_id=bert_vocab.value("[SEP]",int64_t(3));
         int64_t unk_id=bert_vocab.value("[UNK]",int64_t(1));
         input_ids.push_back(cls_id);
-        token_phone_counts.push_back(1); // initial blank
+        token_phone_counts.push_back(3); // blank + "_" boundary + blank (word2ph[0]*2+1)
 
         for(const auto &item:wp) {
             auto cps=utf8_to_cps(item.first);
@@ -640,7 +640,7 @@ class MeloTTSOnnxModel final : public Model {
             }
         }
         input_ids.push_back(sep_id);
-        token_phone_counts.push_back(0);
+        token_phone_counts.push_back(2); // closing "_" boundary + blank
 
         int64_t seq=static_cast<int64_t>(input_ids.size());
         std::vector<int64_t> mask(static_cast<size_t>(seq),1), types(static_cast<size_t>(seq),0);
@@ -677,8 +677,14 @@ public:
         melo.load(env,path("model"),dev,threads);
 
         auto sj=read_json(path("symbols"));
-        const auto &smap=sj.at("symbol_to_id");
-        for(auto it=smap.begin();it!=smap.end();++it) sym_to_id[it.key()]=it.value().get<int64_t>();
+        // Phone IDs must follow the checkpoint's own symbol list (hps.symbols), exactly as MeloTTS does.
+        // symbols.json orders some symbols differently, which shifts every Korean jamo ID by two and
+        // makes the speech unintelligible; it is used only for the language and tone maps.
+        auto cj=read_json(path("config"));
+        const auto &symbols=cj.at("symbols");
+        require(symbols.is_array()&&!symbols.empty(),"TTS_MELO_SYMBOLS_MISSING");
+        for(size_t i=0;i<symbols.size();++i) sym_to_id[symbols[i].get<std::string>()]=static_cast<int64_t>(i);
+        if(cj.contains("data")&&cj["data"].contains("sampling_rate")) sample_rate=cj["data"]["sampling_rate"].get<int>();
         std::string pad_sym=sj.value("pad",std::string("_"));
         pad_id=sym_to_id.count(pad_sym)?sym_to_id.at(pad_sym):0;
         if(sj.contains("language_id_map")&&sj["language_id_map"].contains("KR")) {
@@ -687,7 +693,7 @@ public:
         if(sj.contains("language_tone_start_map")&&sj["language_tone_start_map"].contains("KR")) {
             kr_tone_start=sj["language_tone_start_map"]["KR"].get<int64_t>();
         }
-        sample_rate=c.value("sampleRate",44100);
+        sample_rate=c.value("sampleRate",sample_rate);
 
         const auto &paths=c.at("paths");
         if(paths.contains("bert")&&paths.at("bert").is_string()&&
@@ -709,8 +715,14 @@ public:
         require(!text.empty()&&text.size()<=8192,"TTS_TEXT_LIMIT");
         require(!job.cancelled.load(),"CANCELLED");
 
-        auto raw_phones=korean_text_to_phone_ids(text);
-        require(!raw_phones.empty(),"TTS_EMPTY_TOKENS");
+        auto phones=korean_text_to_phone_ids(text);
+        require(!phones.empty(),"TTS_EMPTY_TOKENS");
+        // MeloTTS wraps the sentence in "_" boundary phones before adding blanks.
+        std::vector<int64_t> raw_phones;
+        raw_phones.reserve(phones.size()+2);
+        raw_phones.push_back(pad_id);
+        raw_phones.insert(raw_phones.end(),phones.begin(),phones.end());
+        raw_phones.push_back(pad_id);
 
         // Intersperse pad_id (add_blank = true) matching MeloTTS frontend.
         int64_t T=static_cast<int64_t>(raw_phones.size()*2+1);

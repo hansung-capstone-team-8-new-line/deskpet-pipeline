@@ -39,7 +39,7 @@ RouterModel / OutputModel
 
 DueAt 원문은 Span에 항상 남긴다. ISO 날짜와 `오늘/내일/모레`만 코드에서 정규화하고, 해석이 모호한 표현은 추가 확인을 받는다. 감정은 확정된 사용자 발화에 적용하며, 긍정/부정 확률이 0.8 이상인 경우에만 표정을 바꾸고 나머지는 중립으로 둔다. 업무 상태의 표정이 우선한다.
 
-STT 입력은 16 kHz mono PCM16, 최대 30초다. 발화 세션마다 스트리밍 Zipformer에 200 ms 단위로 프레임을 넣고, VAD end에서 0.8초 무음 테일로 마지막 토큰을 내보낸 뒤 final을 만든다. final만 라우팅하며 부분 입력은 업무 쓰기 승인을 만들지 않는다. MeloTTS는 한 번의 native 생성으로 PCM을 만든 뒤 bounded chunk로 `AudioSource`에 전달한다.
+STT 입력은 16 kHz mono PCM16, 최대 30초다. 발화 세션마다 스트리밍 Zipformer에 200 ms 단위로 프레임을 넣고, VAD end에서 0.8초 무음 테일로 마지막 토큰을 내보낸 뒤 final을 만든다. final만 라우팅하며 부분 입력은 업무 쓰기 승인을 만들지 않는다. MeloTTS는 한 번의 native 생성으로 PCM을 만든 뒤 bounded chunk로 `AudioSource`에 전달한다. 음소 ID는 체크포인트 설정 `melotts_kr_config.json`의 `symbols` 순서를 따른다. `symbols.json`의 `symbol_to_id`는 일부 기호 순서가 달라 한국어 자모 ID가 2씩 밀리므로 언어·톤 표에만 쓴다. 문장 앞뒤에는 원본과 같이 `_` 경계 음소를 붙인다.
 
 Silero가 음성을 확정하기 전의 첫 자음·PR 번호를 보존하도록 Mac 입력에는 최대 200 ms의 pre-roll을 둔다. 크기와 프레임 수를 제한하고 epoch가 바뀌면 폐기한다.
 

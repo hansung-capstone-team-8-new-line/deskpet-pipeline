@@ -174,6 +174,7 @@ if var tts = cfg.models["tts"] {
     var paths: [String: String] = [
         "model": modelRel,
         "symbols": baseDir + "/symbols.json",
+        "config": baseDir + "/melotts_kr_config.json",
     ]
     if let bertRel = firstExistingRelative(in: [baseDir], candidates: ["bert_kor.int8.onnx", "bert.int8.onnx", "bert_kor.onnx", "bert.onnx"]),
        let bertTokRel = firstExistingRelative(in: [baseDir], candidates: ["bert_tokenizer.json", "tokenizer.json"]) {

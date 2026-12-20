@@ -22,5 +22,6 @@ for part in encoder decoder joiner; do
 done
 tts=https://huggingface.co/gnyong/melotts-kr-onnx/resolve/main
 fetch "$tts/symbols.json" Models/tts/melotts-kr-onnx/symbols.json
+fetch "$tts/melotts_kr_config.json" Models/tts/melotts-kr-onnx/melotts_kr_config.json
 fetch "$tts/melotts_kr_fp16.onnx" Models/tts/melotts-kr-onnx/melotts_kr_fp16.onnx
 echo 'Public model assets ready. Existing router checkpoint/tokenizer/config are required separately.'

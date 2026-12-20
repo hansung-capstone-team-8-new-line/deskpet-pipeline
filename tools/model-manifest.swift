@@ -36,7 +36,7 @@ let manifest: [String: Any] = [
     "emotionLabels": ["0": "negative", "1": "positive"],
     "inputArtifacts": try inputs.map(artifact),
     "referenceArtifacts": try ["router/reference/model.safetensors", "router/reference/config.json"].map(artifact),
-    "backendArtifacts": try (["router/backbone-merged-bf16.gguf", "router/backbone-merged-q4_0.gguf", "router/heads-f16.gguf", "output/qwen-2b-q4_0.gguf", "vad/silero_vad.onnx", "emotion/model.onnx", "emotion/tokenizer.json", "tts/melotts-kr-onnx/symbols.json"] + ["encoder", "decoder", "joiner"].map { stt + $0 + "-epoch-99-avg-1-chunk-64-left-128.int8.onnx" } + [stt + "tokens.txt"]).map(artifact)
+    "backendArtifacts": try (["router/backbone-merged-bf16.gguf", "router/backbone-merged-q4_0.gguf", "router/heads-f16.gguf", "output/qwen-2b-q4_0.gguf", "vad/silero_vad.onnx", "emotion/model.onnx", "emotion/tokenizer.json", "tts/melotts-kr-onnx/symbols.json", "tts/melotts-kr-onnx/melotts_kr_config.json"] + ["encoder", "decoder", "joiner"].map { stt + $0 + "-epoch-99-avg-1-chunk-64-left-128.int8.onnx" } + [stt + "tokens.txt"]).map(artifact)
 ]
 let data = try JSONSerialization.data(withJSONObject: manifest, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])
 try data.write(to: root.appendingPathComponent("prepared-manifest.json"), options: .atomic)
